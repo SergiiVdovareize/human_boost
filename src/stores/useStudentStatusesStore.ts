@@ -127,6 +127,8 @@ const useStudentStatusesStore = create<StudentStatusesState>((set, get) => ({
   setStatusForClass: async (classId: number, studentId: string, status: StudentStatusType) => {
     if (!classId || !studentId) return
 
+    const prevClassId = get().classId
+    const shouldUpdateCurrent = prevClassId === 0 || classId === prevClassId
     const currentAll = { ...get().allStatuses }
     const classStatuses = {
       ...(currentAll[String(classId)] || {}),
@@ -136,13 +138,16 @@ const useStudentStatusesStore = create<StudentStatusesState>((set, get) => ({
 
     set({
       allStatuses: currentAll,
-      ...(classId === get().classId ? { statuses: classStatuses } : {}),
+      ...(shouldUpdateCurrent ? { classId, statuses: classStatuses } : {}),
     })
 
     try {
       await updateStoredExtensionData((prev) => {
         const all = { ...(prev.studentStatuses || {}) }
-        all[String(classId)] = classStatuses
+        all[String(classId)] = {
+          ...(all[String(classId)] || {}),
+          [studentId]: status,
+        }
         return {
           ...prev,
           studentStatuses: all,
@@ -263,6 +268,8 @@ const useStudentStatusesStore = create<StudentStatusesState>((set, get) => ({
     const classId = targetClassId || get().classId || getClassId()
     const currentStatuses = { ...get().statuses }
 
+    const migratedPairs: Array<{ fallbackId: string; serverId: string; status: StudentStatusType }> = []
+
     for (const s of students) {
       const serverId = String(s.id)
       const cleanName = s.name.replace(/\s+/g, ' ').trim()
@@ -273,8 +280,10 @@ const useStudentStatusesStore = create<StudentStatusesState>((set, get) => ({
         // Also check if there was a fallback ID with a saved status
         const fallbackId = generateStudentFallbackId(classId, cleanName)
         if (currentStatuses[fallbackId] && !currentStatuses[serverId]) {
-          currentStatuses[serverId] = currentStatuses[fallbackId]
+          const migratedStatus = currentStatuses[fallbackId]
+          currentStatuses[serverId] = migratedStatus
           delete currentStatuses[fallbackId]
+          migratedPairs.push({ fallbackId, serverId, status: migratedStatus })
         }
       }
     }
@@ -285,17 +294,21 @@ const useStudentStatusesStore = create<StudentStatusesState>((set, get) => ({
       statuses: currentStatuses,
     })
 
-    if (classId) {
+    if (classId && migratedPairs.length > 0) {
       try {
         await updateStoredExtensionData((prev) => {
           const allStatuses = { ...(prev.studentStatuses || {}) }
-          const allMappings = { ...(prev.studentNameMappings || {}) }
-          allStatuses[String(classId)] = currentStatuses
-          allMappings[String(classId)] = nameToId
+          const prevClassStatuses = { ...(allStatuses[String(classId)] || {}) }
+          for (const { fallbackId, serverId, status } of migratedPairs) {
+            if (!prevClassStatuses[serverId]) {
+              prevClassStatuses[serverId] = status
+            }
+            delete prevClassStatuses[fallbackId]
+          }
+          allStatuses[String(classId)] = prevClassStatuses
           return {
             ...prev,
             studentStatuses: allStatuses,
-            studentNameMappings: allMappings,
           }
         })
       } catch (e) {

@@ -33,10 +33,6 @@ export async function getStoredExtensionData(): Promise<StoredExtensionData> {
     }
   }
 
-  if (syncData && Object.keys(syncData).length > 0) {
-    return syncData
-  }
-
   let localData: StoredExtensionData = {}
   try {
     const localRes = (await chrome.storage.local.get(STORAGE_KEY)) as {
@@ -45,6 +41,20 @@ export async function getStoredExtensionData(): Promise<StoredExtensionData> {
     localData = localRes[STORAGE_KEY] || {}
   } catch (e) {
     console.error('[Human Boost] chrome.storage.local read error:', e)
+  }
+
+  const hasSync = Boolean(syncData && Object.keys(syncData).length > 0)
+  const hasLocal = Boolean(localData && Object.keys(localData).length > 0)
+
+  if (hasSync && hasLocal) {
+    const syncTs = typeof syncData?._updatedAt === 'number' ? syncData._updatedAt : 0
+    const localTs = typeof localData._updatedAt === 'number' ? localData._updatedAt : 0
+    // Prefer local when it has a newer write (e.g. when chrome.storage.sync hit its 8KB item quota).
+    return localTs > syncTs ? localData : (syncData as StoredExtensionData)
+  }
+
+  if (hasSync) {
+    return syncData as StoredExtensionData
   }
 
   return localData
@@ -61,11 +71,16 @@ export async function updateStoredExtensionData(
 ): Promise<StoredExtensionData> {
   const run = async (): Promise<StoredExtensionData> => {
     const currentData = await getStoredExtensionData()
-    const updatedData = updater({ ...currentData })
+    const updatedData: StoredExtensionData = {
+      ...updater({ ...currentData }),
+      _updatedAt: Date.now(),
+    }
+    // Never bloat chrome.storage.sync (8KB per-item limit) with runtime name-to-ID caches.
+    const { studentNameMappings: _ignoredMappings, ...syncPayload } = updatedData
 
     if (isSyncAvailable()) {
       try {
-        await chrome.storage.sync.set({ [STORAGE_KEY]: updatedData })
+        await chrome.storage.sync.set({ [STORAGE_KEY]: syncPayload })
       } catch (e) {
         console.warn('[Human Boost] Failed to save to chrome.storage.sync:', e)
       }
