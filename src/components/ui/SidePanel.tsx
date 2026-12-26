@@ -83,6 +83,36 @@ export function SidePanel({
   }, [])
 
   useEffect(() => {
+    const root = document.documentElement
+    if (isOpen) {
+      root.classList.add('ha-side-panel-active')
+      if (width) {
+        root.style.setProperty('--ha-side-panel-width', width)
+      } else {
+        root.style.removeProperty('--ha-side-panel-width')
+      }
+    } else {
+      root.classList.remove('ha-side-panel-active')
+      root.style.removeProperty('--ha-side-panel-width')
+    }
+
+    const resizeTimer = setTimeout(() => {
+      window.dispatchEvent(new Event('resize'))
+    }, SIDE_PANEL_ANIM_MS + 20)
+
+    return () => {
+      clearTimeout(resizeTimer)
+    }
+  }, [isOpen, width])
+
+  useEffect(() => {
+    return () => {
+      document.documentElement.classList.remove('ha-side-panel-active')
+      document.documentElement.style.removeProperty('--ha-side-panel-width')
+    }
+  }, [])
+
+  useEffect(() => {
     if (!show || !isOpen) return
 
     const handleKeyDown = (e: KeyboardEvent) => {

@@ -15,6 +15,7 @@ export interface StudentStatusOption {
 export interface AppSettings {
   showStudentStatuses?: boolean
   highlightAbsentForInactive?: boolean
+  highlightFamilyGrades?: boolean
   highlightMandatoryWorks?: boolean
   highlightGradeMismatch?: boolean
   highlightVideoConference?: boolean

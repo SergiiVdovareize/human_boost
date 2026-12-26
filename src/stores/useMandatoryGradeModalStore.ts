@@ -1,8 +1,14 @@
 import { create } from 'zustand'
 
 import { stopAndCloseAllAutomations } from '@/utils/automationCoordinator'
+import { getClassId } from '@/utils/gradebook'
 
 const STORAGE_KEY = 'ha_last_mandatory_grade'
+const EXCLUDED_STORAGE_KEY = 'ha_mandatory_excluded_students'
+
+function normalizeStudentName(name: string): string {
+  return name.replace(/\s+/g, ' ').trim()
+}
 
 export interface OpenMandatoryModalParams {
   lessonTopic: string
@@ -33,6 +39,9 @@ interface MandatoryGradeModalState {
   secondaryColTitle: string | null
   includeLessonCol: boolean
   grade: number
+  classId: number
+  excludedByClass: Record<string, string[]>
+  excludedStudentNames: string[]
   isProcessing: boolean
   isStopping: boolean
   currentProgress: number
@@ -41,6 +50,7 @@ interface MandatoryGradeModalState {
   closeModal: () => void
   setIncludeLessonCol: (include: boolean) => void
   setGrade: (grade: number) => void
+  toggleStudentExcluded: (studentName: string) => void
   setIsProcessing: (isProcessing: boolean) => void
   setProgress: (current: number, total: number) => void
   requestStop: () => void
@@ -61,6 +71,9 @@ export const useMandatoryGradeModalStore = create<MandatoryGradeModalState>((set
   secondaryColTitle: 'Заняття',
   includeLessonCol: false,
   grade: 4, // Default is 4 as requested
+  classId: 0,
+  excludedByClass: {},
+  excludedStudentNames: [],
   isProcessing: false,
   isStopping: false,
   currentProgress: 0,
@@ -73,6 +86,9 @@ export const useMandatoryGradeModalStore = create<MandatoryGradeModalState>((set
     const isMandatory = data.isMandatory ?? false
     const primaryColTitle = data.primaryColTitle ?? (isMandatory ? 'Завдання' : 'Заняття')
     const secondaryColTitle = data.secondaryColTitle ?? null
+    const classId = getClassId()
+    const excludedByClass = get().excludedByClass
+    const excludedStudentNames = classId ? excludedByClass[String(classId)] || [] : []
 
     set({
       isOpen: true,
@@ -90,6 +106,8 @@ export const useMandatoryGradeModalStore = create<MandatoryGradeModalState>((set
       secondaryColTitle,
       includeLessonCol: false,
       grade: currentGrade,
+      classId,
+      excludedStudentNames,
       isProcessing: false,
       currentProgress: 0,
       totalProgress: 0,
@@ -97,12 +115,23 @@ export const useMandatoryGradeModalStore = create<MandatoryGradeModalState>((set
 
     if (typeof chrome !== 'undefined' && chrome.storage?.local) {
       try {
-        chrome.storage.local.get([STORAGE_KEY], (res) => {
+        chrome.storage.local.get([STORAGE_KEY, EXCLUDED_STORAGE_KEY], (res) => {
+          const updates: Partial<MandatoryGradeModalState> = {}
           if (res?.[STORAGE_KEY]) {
             const saved = Number(res[STORAGE_KEY])
             if (saved >= 1 && saved <= 6) {
-              set({ grade: saved })
+              updates.grade = saved
             }
+          }
+          if (res?.[EXCLUDED_STORAGE_KEY] && typeof res[EXCLUDED_STORAGE_KEY] === 'object') {
+            const map = res[EXCLUDED_STORAGE_KEY] as Record<string, string[]>
+            updates.excludedByClass = map
+            if (classId) {
+              updates.excludedStudentNames = map[String(classId)] || []
+            }
+          }
+          if (Object.keys(updates).length > 0) {
+            set(updates)
           }
         })
       } catch {
@@ -139,6 +168,37 @@ export const useMandatoryGradeModalStore = create<MandatoryGradeModalState>((set
       // ignore storage error
     }
   },
+  toggleStudentExcluded: (studentName) => {
+    const normalized = normalizeStudentName(studentName)
+    if (!normalized) return
+
+    const classId = get().classId || getClassId()
+    const currentExcluded = get().excludedStudentNames
+    const exists = currentExcluded.some((n) => normalizeStudentName(n) === normalized)
+    const nextExcluded = exists
+      ? currentExcluded.filter((n) => normalizeStudentName(n) !== normalized)
+      : [...currentExcluded, normalized]
+
+    const nextByClass = {
+      ...get().excludedByClass,
+      ...(classId ? { [String(classId)]: nextExcluded } : {}),
+    }
+
+    set({
+      excludedStudentNames: nextExcluded,
+      excludedByClass: nextByClass,
+    })
+
+    if (classId) {
+      try {
+        if (typeof chrome !== 'undefined' && chrome.storage?.local) {
+          chrome.storage.local.set({ [EXCLUDED_STORAGE_KEY]: nextByClass })
+        }
+      } catch {
+        // ignore storage error
+      }
+    }
+  },
   setIsProcessing: (isProcessing) => set({ isProcessing }),
   setProgress: (current, total) =>
     set({
@@ -148,15 +208,22 @@ export const useMandatoryGradeModalStore = create<MandatoryGradeModalState>((set
   requestStop: () => set({ isStopping: true }),
 }))
 
-// Load last persisted grade from storage on initialization
+// Load last persisted grade & excluded students from storage on initialization
 if (typeof chrome !== 'undefined' && chrome.storage?.local) {
   try {
-    chrome.storage.local.get([STORAGE_KEY], (res) => {
+    chrome.storage.local.get([STORAGE_KEY, EXCLUDED_STORAGE_KEY], (res) => {
+      const updates: Partial<MandatoryGradeModalState> = {}
       if (res?.[STORAGE_KEY]) {
         const saved = Number(res[STORAGE_KEY])
         if (saved >= 1 && saved <= 6) {
-          useMandatoryGradeModalStore.setState({ grade: saved })
+          updates.grade = saved
         }
+      }
+      if (res?.[EXCLUDED_STORAGE_KEY] && typeof res[EXCLUDED_STORAGE_KEY] === 'object') {
+        updates.excludedByClass = res[EXCLUDED_STORAGE_KEY] as Record<string, string[]>
+      }
+      if (Object.keys(updates).length > 0) {
+        useMandatoryGradeModalStore.setState(updates)
       }
     })
   } catch {

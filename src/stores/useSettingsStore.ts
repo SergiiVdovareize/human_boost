@@ -17,6 +17,7 @@ interface SettingsState {
 export const DEFAULT_SETTINGS: AppSettings = {
   showStudentStatuses: true,
   highlightAbsentForInactive: true,
+  highlightFamilyGrades: true,
   highlightMandatoryWorks: true,
   highlightGradeMismatch: true,
   highlightVideoConference: true,

@@ -38,6 +38,7 @@ import {
   initThematicAssessmentInspection,
 } from '@/utils/thematicAssessmentInspection'
 import { initTooltipListeners } from '@/utils/tooltip'
+import { checkAndShowUpdateNotice } from '@/utils/updateNotice'
 import { initUserDiagnostic } from '@/utils/userDiagnostic'
 
 let appRoot: Root | null = null
@@ -196,6 +197,7 @@ async function handleNavigation(context: PageContext): Promise<void> {
 
   initTooltipListeners()
   initUserDiagnostic()
+  void checkAndShowUpdateNotice(extVersion)
 
   document.body.appendChild(await app())
 

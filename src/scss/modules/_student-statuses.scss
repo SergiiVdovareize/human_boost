@@ -81,6 +81,34 @@
   background: #fef3c7;
 }
 
+// Inline status badge in thematic assessment student detail header
+.thematic-assessment-page__user-header .bem-user__name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ha-thematic-header-status {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  text-transform: lowercase;
+  padding: 3px 7px;
+  border-radius: 5px;
+  cursor: pointer;
+  user-select: none;
+  font-family: inherit;
+  transition: all 0.15s ease;
+
+  &:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+  }
+}
+
 // Dropdown Popover
 .ha-status-dropdown {
   background: #ffffff;
@@ -535,4 +563,21 @@ body.ha-disable-grade-mismatch-highlight {
       box-shadow: none !important;
     }
   }
+}
+
+// Gradebook bottom floating tool-panel: align status left directly under student name
+.tool-panel__left-part .bem-user .bem-user__name {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  line-height: 1.2;
+}
+
+.tool-panel__left-part .bem-user .ha-lesson-status-tag {
+  position: static;
+  right: auto;
+  bottom: auto;
+  align-self: flex-start;
+  padding: 2px 6px;
 }

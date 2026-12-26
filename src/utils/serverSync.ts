@@ -160,7 +160,7 @@ export function schedulePushRemoteData(data: StoredExtensionData, delayMs = 1500
  * Deep merges remote student statuses into local student statuses:
  * preserves existing local classes and overlays remote changes.
  */
-function mergeStudentStatuses(
+export function mergeStudentStatuses(
   local?: Record<string, Record<string, StudentStatusType>>,
   remote?: Record<string, Record<string, StudentStatusType>>
 ): Record<string, Record<string, StudentStatusType>> {

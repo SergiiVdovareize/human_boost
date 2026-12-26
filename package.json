@@ -1,7 +1,7 @@
 {
   "name": "human-boost",
   "private": true,
-  "version": "1.19.1",
+  "version": "1.19.18",
   "type": "module",
   "author": "Sergii Vdovareize",
   "repository": {
@@ -15,6 +15,8 @@
     "build": "tsc -b && vite build",
     "pack:store": "npm run build && node scripts/pack-store.mjs",
     "deploy:store": "node scripts/deploy-store.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "lint": "biome lint .",
     "lint:fix": "biome lint --write .",
     "preview": "vite preview",

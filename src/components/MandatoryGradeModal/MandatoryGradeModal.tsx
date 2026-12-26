@@ -60,6 +60,7 @@ export function MandatoryGradeModal() {
     taskColIndex,
     lessonColIndex,
     eligibleStudentNames,
+    excludedStudentNames,
     primaryColTitle,
     secondaryColTitle,
     includeLessonCol,
@@ -70,6 +71,7 @@ export function MandatoryGradeModal() {
     closeModal,
     setIncludeLessonCol,
     setGrade,
+    toggleStudentExcluded,
     setIsProcessing,
     setProgress,
     requestStop,
@@ -111,10 +113,20 @@ export function MandatoryGradeModal() {
   useEffect(() => {
     if (!isOpen || isProcessing) return
 
-    highlightMandatoryTargetCells(taskColIndex, lessonColIndex, includeLessonCol)
+    highlightMandatoryTargetCells(
+      taskColIndex,
+      lessonColIndex,
+      includeLessonCol,
+      excludedStudentNames
+    )
 
     const handleScrollOrResize = () => {
-      highlightMandatoryTargetCells(taskColIndex, lessonColIndex, includeLessonCol)
+      highlightMandatoryTargetCells(
+        taskColIndex,
+        lessonColIndex,
+        includeLessonCol,
+        excludedStudentNames
+      )
     }
 
     window.addEventListener('scroll', handleScrollOrResize, true)
@@ -125,7 +137,14 @@ export function MandatoryGradeModal() {
       window.removeEventListener('resize', handleScrollOrResize)
       clearMandatoryTargetHighlight()
     }
-  }, [isOpen, taskColIndex, lessonColIndex, includeLessonCol, isProcessing])
+  }, [
+    isOpen,
+    taskColIndex,
+    lessonColIndex,
+    includeLessonCol,
+    excludedStudentNames,
+    isProcessing,
+  ])
 
   // Clear highlight on unmount
   useEffect(() => {
@@ -146,6 +165,7 @@ export function MandatoryGradeModal() {
       lessonColIndex,
       grade,
       includeLessonCol,
+      excludedStudentNames,
       onProgress: (current, total) => setProgress(current, total),
       isStopping: () => isStoppingRef.current || useMandatoryGradeModalStore.getState().isStopping,
     })
@@ -155,6 +175,10 @@ export function MandatoryGradeModal() {
     closeModal()
   }
 
+  const excludedSet = new Set(excludedStudentNames.map((n) => n.replace(/\s+/g, ' ').trim()))
+  const selectedStudentsCount = eligibleStudentNames.filter(
+    (name) => !excludedSet.has(name.replace(/\s+/g, ' ').trim())
+  ).length
   const grades = [1, 2, 3, 4, 5, 6]
   const progressPercent =
     totalProgress > 0 ? Math.round((currentProgress / totalProgress) * 100) : 0
@@ -287,8 +311,8 @@ export function MandatoryGradeModal() {
                 <div style={{ width: '100%' }}>
                   <div>
                     Оцінку <strong>{grade}</strong> буде виставлено для{' '}
-                    <strong>{eligibleStudentNames.length} активних учнів</strong>, у яких за цей
-                    урок немає оцінки{' '}
+                    <strong>{selectedStudentsCount} активних учнів</strong>, у яких за цей урок
+                    немає оцінки{' '}
                     {secondaryColTitle
                       ? `ні за «${primaryColTitle}», ні за «${secondaryColTitle}»`
                       : `за «${primaryColTitle}»`}
@@ -303,17 +327,47 @@ export function MandatoryGradeModal() {
                       style={{
                         display: 'flex',
                         flexDirection: 'column',
-                        gap: '2px',
+                        gap: '4px',
                         fontSize: '11.5px',
                         lineHeight: '1.45',
                         color: '#14532d',
                       }}
                     >
-                      {eligibleStudentNames.map((name, idx) => (
-                        <div key={idx}>
-                          {idx + 1}. {name}
-                        </div>
-                      ))}
+                      {eligibleStudentNames.map((name, idx) => {
+                        const isChecked = !excludedSet.has(name.replace(/\s+/g, ' ').trim())
+                        return (
+                          <label
+                            key={name}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '6px',
+                              cursor: 'pointer',
+                              margin: 0,
+                              opacity: isChecked ? 1 : 0.55,
+                              userSelect: 'none',
+                            }}
+                          >
+                            <span
+                              className={`ha-mandatory-popup__custom-checkbox ${
+                                isChecked ? 'ha-mandatory-popup__custom-checkbox--checked' : ''
+                              }`}
+                              style={{ width: '15px', height: '15px', flexShrink: 0 }}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={isChecked}
+                                onChange={() => toggleStudentExcluded(name)}
+                                className="ha-mandatory-popup__hidden-checkbox"
+                              />
+                              {isChecked && <Check size={10} strokeWidth={3} />}
+                            </span>
+                            <span>
+                              {idx + 1}. {name}
+                            </span>
+                          </label>
+                        )
+                      })}
                     </div>
                   </div>
 
@@ -383,7 +437,7 @@ export function MandatoryGradeModal() {
 
         <button
           type="button"
-          disabled={isProcessing || eligibleStudentNames.length === 0}
+          disabled={isProcessing || selectedStudentsCount === 0}
           className="ha-mandatory-popup__btn-submit"
           onClick={handleStart}
         >

@@ -249,9 +249,106 @@
   }
 }
 
+@media (min-width: 769px) {
+  body {
+    transition: width 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  html.ha-side-panel-active body {
+    width: calc(100vw - var(--ha-side-panel-width, 480px)) !important;
+    max-width: calc(100vw - var(--ha-side-panel-width, 480px)) !important;
+    overflow-x: hidden;
+  }
+
+  html.ha-side-panel-active app-root,
+  html.ha-side-panel-active .cdk-overlay-container {
+    width: calc(100vw - var(--ha-side-panel-width, 480px)) !important;
+    max-width: calc(100vw - var(--ha-side-panel-width, 480px)) !important;
+  }
+
+  html.ha-side-panel-active .gradebook-container {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+}
+
 @media (max-width: 576px) {
   .ha-side-panel {
     width: 100vw;
     max-width: 100vw;
+  }
+}
+
+.ha-update-toast {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 100001;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  box-shadow:
+    0 10px 25px -5px rgba(15, 23, 42, 0.16),
+    0 4px 10px -4px rgba(15, 23, 42, 0.08);
+  font-family: $ha-font-sans;
+  opacity: 0;
+  transform: translateY(-8px);
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+
+  &--visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  &__badge {
+    padding: 4px 8px;
+    border-radius: 999px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  &__content {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  &__title {
+    font-size: 13px;
+    font-weight: 600;
+    color: #0f172a;
+    line-height: 1.25;
+  }
+
+  &__subtitle {
+    font-size: 11.5px;
+    color: #64748b;
+    line-height: 1.25;
+  }
+
+  &__close {
+    margin-left: 4px;
+    border: none;
+    background: transparent;
+    color: #94a3b8;
+    cursor: pointer;
+    font-size: 13px;
+    line-height: 1;
+    padding: 4px;
+    border-radius: 6px;
+
+    &:hover {
+      background: #f1f5f9;
+      color: #334155;
+    }
   }
 }

@@ -1,6 +1,7 @@
 import { STUDENT_STATUS_LIST, STUDENT_STATUSES } from '@/constants/studentStatuses'
 import useSettingsStore from '@/stores/useSettingsStore'
 import useStudentStatusesStore from '@/stores/useStudentStatusesStore'
+import { getClassId, isGradebookPage } from '@/utils/gradebook'
 import { getLessonClassCandidates } from '@/utils/lesson'
 import { disconnectLessonObserver, loadLessonStudents } from '@/utils/studentStatusApi'
 import { initTooltipListeners } from '@/utils/tooltip'
@@ -13,6 +14,7 @@ let isUpdating = false
 
 const DOTS_BTN_CLASS = 'ha-status-dots-btn'
 const LESSON_TAG_CLASS = 'ha-lesson-status-tag'
+const THEMATIC_HEADER_TAG_CLASS = 'ha-thematic-header-status'
 const CONFLICT_EMOJI_CLASS = 'ha-conflict-warning-emoji'
 
 /**
@@ -51,7 +53,21 @@ function getStudentName(userEl: HTMLElement): string {
   // 2. Dedicated name element: .name or .bem-user__name
   const nameEl = userEl.querySelector('.name, .bem-user__name, [class*="user__name"]')
   if (nameEl) {
-    const text = stripTrailingGrade(nameEl.textContent?.replace(/⚠️/g, '').trim() || '')
+    const rawName = Array.from(nameEl.childNodes)
+      .filter((node) => {
+        if (node.nodeType === Node.ELEMENT_NODE) {
+          const el = node as HTMLElement
+          return (
+            !el.classList.contains(THEMATIC_HEADER_TAG_CLASS) &&
+            !el.classList.contains(LESSON_TAG_CLASS) &&
+            !el.classList.contains(CONFLICT_EMOJI_CLASS)
+          )
+        }
+        return true
+      })
+      .map((node) => node.textContent || '')
+      .join('')
+    const text = stripTrailingGrade(rawName.replace(/⚠️/g, '').trim())
     if (text) {
       return text
     }
@@ -274,11 +290,16 @@ function updateLessonStudentBadge(userEl: HTMLElement, candidateClassIds: number
   const studentName = getStudentName(userEl)
   if (!studentName) return
 
+  const isToolPanel = Boolean(userEl.closest('.tool-panel__left-part, .gradebook-page__tool-panel'))
   const store = useStudentStatusesStore.getState()
-  const { status, studentId, classId } = store.findStatusByStudentName(
-    studentName,
-    candidateClassIds
-  )
+  const gradebookClassId = isToolPanel && isGradebookPage() ? getClassId() : 0
+  const { status, studentId, classId } = gradebookClassId
+    ? {
+        studentId: store.getStudentIdByName(studentName),
+        status: store.getStatus(store.getStudentIdByName(studentName)),
+        classId: gradebookClassId,
+      }
+    : store.findStatusByStudentName(studentName, candidateClassIds)
 
   const settings = useSettingsStore.getState().settings
   const showStatuses = settings.showStudentStatuses ?? true
@@ -334,8 +355,11 @@ function updateLessonStudentBadge(userEl: HTMLElement, candidateClassIds: number
   // Remove any leftover dots button if present
   userEl.querySelector(`.${DOTS_BTN_CLASS}`)?.remove()
 
-  // 2. Status badge (colored tag in bottom-right corner like in gradebook)
+  const nameEl = userEl.querySelector('.name, .bem-user__name, [class*="user__name"]')
+
+  // 2. Status badge (inline under name in gradebook tool-panel, or bottom-right corner in side lists)
   let tag = userEl.querySelector(`.${LESSON_TAG_CLASS}`) as HTMLElement | null
+  const tagParent = isToolPanel && nameEl ? nameEl : userEl
 
   if (status === 'standard') {
     if (tag) {
@@ -345,9 +369,9 @@ function updateLessonStudentBadge(userEl: HTMLElement, candidateClassIds: number
     if (!tag) {
       tag = document.createElement('span')
       tag.className = LESSON_TAG_CLASS
-      userEl.appendChild(tag)
-    } else if (tag.parentNode !== userEl) {
-      userEl.appendChild(tag)
+      tagParent.appendChild(tag)
+    } else if (tag.parentNode !== tagParent) {
+      tagParent.appendChild(tag)
     }
 
     tag.className = `${LESSON_TAG_CLASS} ha-corner--${status}`
@@ -362,7 +386,6 @@ function updateLessonStudentBadge(userEl: HTMLElement, candidateClassIds: number
   }
 
   // 3. Attendance conflict warning emoji ⚠️ next to the student name (do NOT touch the native icon)
-  const nameEl = userEl.querySelector('.name, .bem-user__name, [class*="user__name"]')
   let warningEmoji = userEl.querySelector(`.${CONFLICT_EMOJI_CLASS}`) as HTMLElement | null
 
   // Clean up any legacy conflict classes on attendance elements or rows
@@ -410,6 +433,68 @@ export function scheduleLessonUpdate(): void {
 }
 
 /**
+ * Updates the status badge inside the selected student's top header on /thematic-assessment.
+ */
+function updateThematicHeaderBadge(candidateClassIds: number[]): void {
+  const header = document.querySelector<HTMLElement>('.thematic-assessment-page__user-header')
+  if (!header) return
+
+  const bemUser = header.querySelector<HTMLElement>('.bem-user') || header
+  const nameEl = header.querySelector<HTMLElement>('.bem-user__name')
+  if (!nameEl) return
+
+  const studentName = getStudentName(bemUser)
+  if (!studentName) return
+
+  const showStatuses = useSettingsStore.getState().settings.showStudentStatuses ?? true
+  if (!showStatuses) {
+    header.querySelector(`.${THEMATIC_HEADER_TAG_CLASS}`)?.remove()
+    bemUser.classList.remove('ha-user--withdrawn', 'ha-row--withdrawn')
+    header.removeAttribute('data-ha-status')
+    header.removeAttribute('data-ha-student-id')
+    return
+  }
+
+  const store = useStudentStatusesStore.getState()
+  const { status, studentId, classId } = store.findStatusByStudentName(
+    studentName,
+    candidateClassIds
+  )
+
+  if (status === 'withdrawn') {
+    bemUser.classList.add('ha-user--withdrawn', 'ha-row--withdrawn')
+  } else {
+    bemUser.classList.remove('ha-user--withdrawn', 'ha-row--withdrawn')
+  }
+
+  let tag = nameEl.querySelector<HTMLElement>(`.${THEMATIC_HEADER_TAG_CLASS}`)
+  if (status === 'standard') {
+    tag?.remove()
+    header.dataset.haStatus = status
+    header.dataset.haStudentId = studentId
+    return
+  }
+
+  const statusConfig = STUDENT_STATUSES[status] || STUDENT_STATUSES.standard
+  if (!tag) {
+    tag = document.createElement('span')
+    nameEl.appendChild(tag)
+  }
+
+  tag.className = `${THEMATIC_HEADER_TAG_CLASS} ha-corner--${status}`
+  tag.textContent = statusConfig.cornerLabel
+  tag.title = `Статус: ${statusConfig.label}. Натисніть, щоб змінити`
+  tag.onclick = (e) => {
+    e.stopPropagation()
+    e.preventDefault()
+    toggleDropdown(tag!, studentId, classId)
+  }
+
+  header.dataset.haStatus = status
+  header.dataset.haStudentId = studentId
+}
+
+/**
  * Finds all student cards in the lesson side panel (left-panel)
  * and updates their status indicators and 3-dots menus.
  */
@@ -427,12 +512,19 @@ export function refreshLessonStudentBadges(): void {
       )
     )
 
-    // Filter only those that belong to a side panel, drawer or container with student items
+    // Filter only those that belong to a side panel, drawer, tool-panel or student list (never gradebook table rows)
     const studentElements = candidates.filter((el) => {
+      if (
+        el.closest(
+          '.gradebook-container__table2-row, .gradebook-container__table2-outlet, .smart-cell, .thematic-assessment-page__user-header'
+        )
+      ) {
+        return false
+      }
       if (el.classList.contains('user-item')) return true
       return Boolean(
         el.closest(
-          '.left-panel, [class*="left-panel"], .mat-drawer, .mat-sidenav, [class*="panel"], [class*="drawer"]'
+          '.left-panel, [class*="left-panel"], .mat-drawer, .mat-sidenav, .tool-panel__left-part, .gradebook-page__tool-panel, [class*="panel"], [class*="drawer"]'
         )
       )
     })
@@ -440,6 +532,8 @@ export function refreshLessonStudentBadges(): void {
     studentElements.forEach((el) => {
       updateLessonStudentBadge(el, candidateClassIds)
     })
+
+    updateThematicHeaderBadge(candidateClassIds)
   } finally {
     isUpdating = false
   }
@@ -459,11 +553,12 @@ export async function initLessonStatusDOM(): Promise<void> {
       return (
         t?.classList?.contains(DOTS_BTN_CLASS) ||
         t?.classList?.contains(LESSON_TAG_CLASS) ||
+        t?.classList?.contains(THEMATIC_HEADER_TAG_CLASS) ||
         t?.classList?.contains(CONFLICT_EMOJI_CLASS) ||
         t?.classList?.contains('ha-status-dropdown') ||
         Boolean(
           t?.closest?.(
-            `.${DOTS_BTN_CLASS}, .${LESSON_TAG_CLASS}, .${CONFLICT_EMOJI_CLASS}, .ha-status-dropdown`
+            `.${DOTS_BTN_CLASS}, .${LESSON_TAG_CLASS}, .${THEMATIC_HEADER_TAG_CLASS}, .${CONFLICT_EMOJI_CLASS}, .ha-status-dropdown`
           )
         )
       )
@@ -473,9 +568,11 @@ export async function initLessonStatusDOM(): Promise<void> {
     scheduleLessonUpdate()
   })
 
-  const targetContainer =
-    document.querySelector('.left-panel, [class*="left-panel"], .mat-drawer, .mat-sidenav') ||
-    document.body
+  const isThematicPage = window.location.pathname.toLowerCase().includes('/thematic-assessment')
+  const targetContainer = isThematicPage
+    ? document.body
+    : document.querySelector('.left-panel, [class*="left-panel"], .mat-drawer, .mat-sidenav') ||
+      document.body
 
   lessonObserver.observe(targetContainer, {
     childList: true,

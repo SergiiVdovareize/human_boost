@@ -20,8 +20,18 @@ export interface FillMandatoryGradesOptions {
   lessonColIndex: number | null
   grade: number
   includeLessonCol: boolean
+  excludedStudentNames?: string[]
   onProgress?: (current: number, total: number) => void
   isStopping?: () => boolean
+}
+
+function filterOutExcluded(
+  items: MandatoryEligibleItem[],
+  excludedStudentNames: string[]
+): MandatoryEligibleItem[] {
+  if (excludedStudentNames.length === 0) return items
+  const excludedSet = new Set(excludedStudentNames.map((n) => n.replace(/\s+/g, ' ').trim()))
+  return items.filter((item) => !excludedSet.has(item.studentName.replace(/\s+/g, ' ').trim()))
 }
 
 /**
@@ -83,10 +93,14 @@ export function getEligibleMandatoryGradeItems(
 export function highlightMandatoryTargetCells(
   taskColIndex: number | null,
   lessonColIndex: number | null,
-  includeLessonCol: boolean
+  includeLessonCol: boolean,
+  excludedStudentNames: string[] = []
 ): void {
   clearMandatoryTargetHighlight()
-  const eligibleItems = getEligibleMandatoryGradeItems(taskColIndex, lessonColIndex)
+  const eligibleItems = filterOutExcluded(
+    getEligibleMandatoryGradeItems(taskColIndex, lessonColIndex),
+    excludedStudentNames
+  )
   eligibleItems.forEach((item) => {
     if (item.taskCell && !cellAbsent(item.taskCell) && !hasActualGrade(item.taskCell)) {
       item.taskCell.classList.add(HA_CLASSES.COPY_PREVIEW)
@@ -120,10 +134,14 @@ export async function executeFillMandatoryGrades({
   lessonColIndex,
   grade,
   includeLessonCol,
+  excludedStudentNames = [],
   onProgress,
   isStopping,
 }: FillMandatoryGradesOptions): Promise<boolean> {
-  const eligibleItems = getEligibleMandatoryGradeItems(taskColIndex, lessonColIndex)
+  const eligibleItems = filterOutExcluded(
+    getEligibleMandatoryGradeItems(taskColIndex, lessonColIndex),
+    excludedStudentNames
+  )
   if (eligibleItems.length === 0) {
     clearMandatoryTargetHighlight()
     return true

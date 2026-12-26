@@ -74,27 +74,32 @@ export function isSubmissionPendingReview(approvalEl?: HTMLElement | null): bool
   const root =
     approvalEl || document.querySelector<HTMLElement>('app-home-task-approval') || document.body
 
-  // 1. Check status text in header: "Очікує"
+  // 1. Check status text in header: must be "Очікує" / "Очікування" (never "Прийнято", "Повернуто", "Виконують")
   const statusEl = root.querySelector<HTMLElement>(
     '.expand-block__header-info-text, [class*="header-info-text"], [class*="status-text"]'
   )
-  if (statusEl) {
-    const text = statusEl.textContent?.trim().toLowerCase() || ''
-    if (text.includes('очікує') || text.includes('pending') || text.includes('перевір')) {
-      return true
-    }
+  const statusText = statusEl?.textContent?.trim().toLowerCase() || ''
+  if (statusText) {
+    return (
+      statusText.includes('очіку') ||
+      statusText.includes('pending') ||
+      statusText.includes('на перевір')
+    )
   }
 
-  // 2. Presence of "Повернути на доопрацювання" and "Схвалити" buttons confirms review mode
-  const hasReturnBtn = Boolean(
-    Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(
-      (b) =>
-        b.textContent?.trim().includes('Повернути на доопрацювання') &&
-        !b.classList.contains('ha-btn-no-work')
-    )
+  // 2. Fallback when status badge is absent: require BOTH "Повернути на доопрацювання" and "Схвалити"/"Прийняти"
+  const buttons = Array.from(root.querySelectorAll<HTMLButtonElement>('button'))
+  const hasReturnBtn = buttons.some(
+    (b) =>
+      b.textContent?.trim().includes('Повернути на доопрацювання') &&
+      !b.classList.contains('ha-btn-no-work')
   )
+  const hasApproveBtn = buttons.some((b) => {
+    const t = b.textContent?.trim() || ''
+    return t.includes('Схвалити') || t.includes('Прийняти')
+  })
 
-  return hasReturnBtn
+  return hasReturnBtn && hasApproveBtn
 }
 
 /**

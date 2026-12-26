@@ -10,6 +10,5 @@
     "esModuleInterop": true,
     "skipLibCheck": true
   },
-  "references": [{ "path": "./tsconfig.app.json" }, { "path": "./tsconfig.node.json" }],
-  "include": ["vitest.config.ts"]
+  "references": [{ "path": "./tsconfig.app.json" }, { "path": "./tsconfig.node.json" }]
 }

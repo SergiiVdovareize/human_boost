@@ -124,6 +124,25 @@ function App() {
                   <div className="ha-setting-item ha-setting-item--bordered">
                     <Form.Check
                       type="switch"
+                      id="setting-highlight-family-grades"
+                      label="Підсвічувати зайві оцінки у сімейників"
+                      checked={
+                        (settings.showStudentStatuses ?? true) &&
+                        (settings.highlightFamilyGrades ?? true)
+                      }
+                      onChange={(e) => updateSetting('highlightFamilyGrades', e.target.checked)}
+                      disabled={!(settings.showStudentStatuses ?? true)}
+                    />
+                    <Form.Text className="text-muted d-block mt-1">
+                      Для сімейників оцінки дозволені лише в «Завдання», семестрових та річних.
+                      Оцінки в «Заняття», «Тематична оцінка» та інших колонках підсвічуються як
+                      помилкові.
+                    </Form.Text>
+                  </div>
+
+                  <div className="ha-setting-item ha-setting-item--bordered">
+                    <Form.Check
+                      type="switch"
                       id="setting-highlight-mandatory-works"
                       label="Обовʼязкові роботи та пропущені оцінки"
                       checked={settings.highlightMandatoryWorks ?? true}

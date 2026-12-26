@@ -27,8 +27,10 @@ export function CopyGradesAutomation() {
   const [eligibleItems, setEligibleItems] = useState<CopyGradeItem[]>([])
   const [currentProgress, setCurrentProgress] = useState<number>(0)
   const [totalProgress, setTotalProgress] = useState<number>(0)
+  const [lastSuccessMessage, setLastSuccessMessage] = useState<string | null>(null)
 
   const isStoppingRef = useRef(false)
+  const openedPeriodKeyRef = useRef<string | null>(null)
 
   // React to external closure (e.g. another action opening) while processing
   useEffect(() => {
@@ -48,6 +50,11 @@ export function CopyGradesAutomation() {
       periodTitle: detectedTitle,
     } = getAllEligibleCopyItemsForPeriod(direction, overwriteLower)
 
+    const periodKey = `${detectedTitle}|${discoveredLessons.map((l) => l.id).join(',')}`
+    if (openedPeriodKeyRef.current === null) {
+      openedPeriodKeyRef.current = periodKey
+    }
+
     setLessons(discoveredLessons)
     setPeriodTitle(detectedTitle)
     setEligibleItems(items)
@@ -60,6 +67,50 @@ export function CopyGradesAutomation() {
       clearCopyTargetHighlight()
     }
   }, [isOpen, direction, overwriteLower, isProcessing])
+
+  // Reset block to base state if the user switches months/period while the block is open
+  useEffect(() => {
+    if (!isOpen) {
+      openedPeriodKeyRef.current = null
+      return
+    }
+
+    const checkPeriodChanged = () => {
+      if (isProcessing) return
+      const { lessons: nextLessons, periodTitle: nextTitle } = getAllEligibleCopyItemsForPeriod(
+        direction,
+        overwriteLower
+      )
+      const nextKey = `${nextTitle}|${nextLessons.map((l) => l.id).join(',')}`
+      if (openedPeriodKeyRef.current && nextKey !== openedPeriodKeyRef.current) {
+        openedPeriodKeyRef.current = null
+        setLastSuccessMessage(null)
+        clearCopyTargetHighlight()
+        closeModal()
+      }
+    }
+
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null
+    const schedulePeriodCheck = () => {
+      if (debounceTimer) clearTimeout(debounceTimer)
+      debounceTimer = setTimeout(checkPeriodChanged, 180)
+    }
+
+    const observer = new MutationObserver(schedulePeriodCheck)
+    const headerBar = document.querySelector('.gradebook-page__header4')
+    const tableHeader = document.querySelector('.gradebook-container')
+    if (headerBar) {
+      observer.observe(headerBar, { childList: true, subtree: true, characterData: true })
+    }
+    if (tableHeader) {
+      observer.observe(tableHeader, { childList: true, subtree: true })
+    }
+
+    return () => {
+      observer.disconnect()
+      if (debounceTimer) clearTimeout(debounceTimer)
+    }
+  }, [isOpen, isProcessing, direction, overwriteLower, closeModal])
 
   // Clear highlight on unmount
   useEffect(() => {
@@ -87,20 +138,30 @@ export function CopyGradesAutomation() {
     setCurrentProgress(0)
     setTotalProgress(eligibleItems.length)
 
+    let copiedCount = 0
     for (let i = 0; i < eligibleItems.length; i++) {
       if (isStoppingRef.current || useCopyGradesStore.getState().isStopping) break
 
       const item = eligibleItems[i]
       await executeFillCellGrade(item.targetCell, item.sourceGrade, isStoppingRef)
 
-      setCurrentProgress(i + 1)
+      copiedCount = i + 1
+      setCurrentProgress(copiedCount)
     }
 
+    const wasStopped = isStoppingRef.current || useCopyGradesStore.getState().isStopping
     setIsProcessing(false)
     clearCopyTargetHighlight()
     refreshStudentStatusBadges()
 
-    // Re-evaluate eligible items after copying
+    if (!wasStopped && copiedCount > 0) {
+      setLastSuccessMessage(`Успішно скопійовано ${copiedCount} оцінок (${periodTitle})`)
+      openedPeriodKeyRef.current = null
+      closeModal()
+      return
+    }
+
+    // Re-evaluate eligible items if stopped early
     const { items } = getAllEligibleCopyItemsForPeriod(direction, overwriteLower)
     setEligibleItems(items)
   }
@@ -123,7 +184,36 @@ export function CopyGradesAutomation() {
           Копіювання оцінок між колонками «Завдання» та «Заняття» для всіх уроків поточного періоду
           (місяць).
         </p>
-        <button type="button" className="ha-automation-open-btn" onClick={openModal}>
+        {lastSuccessMessage && (
+          <div
+            className="ha-automation-ready-notice"
+            style={{
+              marginBottom: '10px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '8px',
+            }}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <CheckCircle2 size={15} className="text-success flex-shrink-0" />
+              <span>{lastSuccessMessage}</span>
+            </span>
+            <CloseButton
+              className="ha-automation-close-btn"
+              onClick={() => setLastSuccessMessage(null)}
+              aria-label="Закрити сповіщення"
+            />
+          </div>
+        )}
+        <button
+          type="button"
+          className="ha-automation-open-btn"
+          onClick={() => {
+            setLastSuccessMessage(null)
+            openModal()
+          }}
+        >
           <Copy size={15} />
           <span>Скопіювати оцінки</span>
         </button>

@@ -3,6 +3,7 @@ import { STUDENT_STATUS_LIST, STUDENT_STATUSES } from '@/constants/studentStatus
 import useSettingsStore from '@/stores/useSettingsStore'
 import useStudentStatusesStore from '@/stores/useStudentStatusesStore'
 import type { StudentStatusType } from '@/types'
+import { refreshLessonStudentBadges } from '@/utils/lessonStatusDOM'
 import { cellAbsent, rating } from '@/utils/gradebook'
 
 let activeDropdown: HTMLElement | null = null
@@ -405,6 +406,7 @@ function updateRowGradeCellsConflict(
   const settings = useSettingsStore.getState().settings
   const showStatuses = settings.showStudentStatuses ?? true
   const highlightAbsent = settings.highlightAbsentForInactive ?? true
+  const highlightFamilyGrades = settings.highlightFamilyGrades ?? true
   const highlightMandatory = settings.highlightMandatoryWorks ?? true
   const highlightGradeMismatch = settings.highlightGradeMismatch ?? true
 
@@ -473,6 +475,17 @@ function updateRowGradeCellsConflict(
     const attendanceConflict = isInactive ? getCellAttendanceConflict(cell) : { hasConflict: false }
     const hasInactiveConflict = isInactive && highlightAbsent && attendanceConflict.hasConflict
 
+    const isAllowedFamilyColumn = Boolean(
+      colInfo && /завдання|семестр|річн/i.test(colInfo.subColumnTitle)
+    )
+    const hasFamilyGradeConflict =
+      showStatuses &&
+      highlightFamilyGrades &&
+      currentStatus === 'family' &&
+      Boolean(colInfo) &&
+      !isAllowedFamilyColumn &&
+      hasActualGrade(cell)
+
     // A cell is missing a mandatory grade if:
     // - mandatory work highlight setting is enabled
     // - student has not withdrawn
@@ -493,7 +506,7 @@ function updateRowGradeCellsConflict(
 
     const isGradeMismatch = mismatchColIndexes.has(colIndex)
 
-    // 1. Inactive attendance conflict (.ha-cell--conflict)
+    // 1. Inactive attendance conflict & family forbidden grade conflict (.ha-cell--conflict)
     if (hasInactiveConflict) {
       cell.classList.add(HA_CLASSES.CONFLICT_CELL)
       cell.removeAttribute('title')
@@ -502,9 +515,18 @@ function updateRowGradeCellsConflict(
       } else {
         cell.setAttribute('data-ha-tooltip', 'У неактивного учня стоїть «Н»')
       }
+    } else if (hasFamilyGradeConflict) {
+      cell.classList.add(HA_CLASSES.CONFLICT_CELL)
+      cell.removeAttribute('title')
+      const colLabel = colInfo?.subColumnTitle || 'Заняття'
+      cell.setAttribute('data-ha-tooltip', `У сімейника не має бути оцінки в колонці «${colLabel}»`)
     } else {
       cell.classList.remove(HA_CLASSES.CONFLICT_CELL)
-      if (cell.getAttribute('data-ha-tooltip')?.includes('неактивного учня')) {
+      const currentTip = cell.getAttribute('data-ha-tooltip') || ''
+      if (
+        currentTip.includes('неактивного учня') ||
+        currentTip.includes('У сімейника не має бути оцінки')
+      ) {
         cell.removeAttribute('data-ha-tooltip')
       }
     }
@@ -992,6 +1014,8 @@ export function refreshStudentStatusBadges(): void {
         updateRowStatusBadge(row, columnsInfo)
       })
     }
+
+    refreshLessonStudentBadges()
   } finally {
     isUpdating = false
   }
