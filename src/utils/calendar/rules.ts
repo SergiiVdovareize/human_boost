@@ -10,11 +10,21 @@ export function cleanText(str: string): string {
     .trim()
 }
 
+export interface TaskPublishMeta {
+  published?: number
+  published_at?: string | number | null
+  _recipients?: string | unknown[] | Record<string, unknown> | null
+  recipients?: unknown[]
+  recipients_count?: number
+  type_id?: number
+  type?: { id?: number }
+}
+
 /**
  * Helper to check whether a task/homework object is actually issued/assigned to students.
  * Drafts (published === 1) and template syllabus objects (_recipients === "a:0:{}") are NOT issued.
  */
-export function isTaskIssued(task: any): boolean {
+export function isTaskIssued(task: TaskPublishMeta | null | undefined): boolean {
   if (!task) return false
 
   // Explicit draft status (published === 1) is NEVER issued/published

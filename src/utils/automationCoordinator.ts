@@ -1,32 +1,25 @@
-import { useCopyGradesStore } from '@/stores/useCopyGradesStore'
-import { useMandatoryGradeModalStore } from '@/stores/useMandatoryGradeModalStore'
-import { clearColumnHighlight } from '@/utils/columnContourHighlight'
-import { clearCopyTargetHighlight } from '@/utils/gradebookAutomation'
-import { clearMandatoryTargetHighlight } from '@/utils/mandatoryGradeAutomation'
-
 export type AutomationType = 'copy_grades' | 'mandatory_grades'
+
+type AutomationCloser = () => void
+
+const registeredClosers = new Map<AutomationType, AutomationCloser>()
+
+/**
+ * Registers a cleanup/close callback for an automation action.
+ * Avoids circular imports between automation stores and this coordinator.
+ */
+export function registerAutomationCloser(type: AutomationType, closer: AutomationCloser): void {
+  registeredClosers.set(type, closer)
+}
 
 /**
  * Ensures strict mutual exclusion between automation actions.
- * Only one action can be configuring, previewing, or executing at any time.
- * When a new action is initiated, any previously active action is closed,
- * cancelled if running, and restored to its default (base) state.
+ * When a new action is initiated, all other registered actions are closed and reset.
  */
 export function stopAndCloseAllAutomations(except?: AutomationType): void {
-  if (except !== 'copy_grades') {
-    const copyStore = useCopyGradesStore.getState()
-    if (copyStore.isOpen || copyStore.isProcessing) {
-      copyStore.closeModal()
+  for (const [type, closer] of registeredClosers.entries()) {
+    if (type !== except) {
+      closer()
     }
-    clearCopyTargetHighlight()
-  }
-
-  if (except !== 'mandatory_grades') {
-    const mandatoryStore = useMandatoryGradeModalStore.getState()
-    if (mandatoryStore.isOpen || mandatoryStore.isProcessing) {
-      mandatoryStore.closeModal()
-    }
-    clearMandatoryTargetHighlight()
-    clearColumnHighlight()
   }
 }

@@ -1,15 +1,15 @@
-import { STUDENT_STATUS_LIST, STUDENT_STATUSES } from '@/constants/studentStatuses'
+import { STUDENT_STATUSES } from '@/constants/studentStatuses'
 import useSettingsStore from '@/stores/useSettingsStore'
 import useStudentStatusesStore from '@/stores/useStudentStatusesStore'
 import { getClassId, isGradebookPage } from '@/utils/gradebook'
 import { getLessonClassCandidates } from '@/utils/lesson'
+import { closeStatusDropdown, openStatusDropdown } from '@/utils/statusDropdownDOM'
 import { disconnectLessonObserver, loadLessonStudents } from '@/utils/studentStatusApi'
 import { initTooltipListeners } from '@/utils/tooltip'
 
 export { getLessonClassCandidates } from '@/utils/lesson'
 
 let lessonObserver: MutationObserver | null = null
-let activeDropdown: HTMLElement | null = null
 let isUpdating = false
 
 const DOTS_BTN_CLASS = 'ha-status-dots-btn'
@@ -98,99 +98,16 @@ function getStudentName(userEl: HTMLElement): string {
   return ''
 }
 
-/**
- * Closes any currently open status dropdown popover.
- */
-function closeActiveDropdown(): void {
-  if (activeDropdown) {
-    activeDropdown.remove()
-    activeDropdown = null
-  }
-}
-
-/**
- * Opens the status selection dropdown near the target button.
- */
 function toggleDropdown(buttonEl: HTMLElement, studentId: string, classId: number): void {
-  closeActiveDropdown()
-
-  const rect = buttonEl.getBoundingClientRect()
   const store = useStudentStatusesStore.getState()
-  const currentStatus = store.getStatus(studentId)
-
-  const dropdown = document.createElement('div')
-  dropdown.className = 'ha-status-dropdown'
-  dropdown.style.position = 'fixed'
-  dropdown.style.zIndex = '999999'
-
-  const header = document.createElement('div')
-  header.className = 'ha-status-dropdown-header'
-  header.textContent = 'Статус учня:'
-  dropdown.appendChild(header)
-
-  STUDENT_STATUS_LIST.forEach((option) => {
-    const item = document.createElement('div')
-    item.className = `ha-status-dropdown-item ${
-      option.value === currentStatus ? 'ha-status-dropdown-item--active' : ''
-    }`
-    item.innerHTML = `
-      <span class="ha-status-dot ha-status-dot--${option.value}"></span>
-      <span class="ha-status-dropdown-text">${option.label}</span>
-      ${
-        option.value === currentStatus
-          ? '<svg class="ha-status-check" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M3.5 8.5L6.5 11.5L12.5 4.5"/></svg>'
-          : ''
-      }
-    `
-
-    item.onclick = async (e) => {
-      e.stopPropagation()
-      e.preventDefault()
-      closeActiveDropdown()
-
-      // Save status for this class and sync across storage
-      await store.setStatusForClass(classId, studentId, option.value)
-
-      // Instantly refresh badges on the lesson side panel
+  openStatusDropdown({
+    anchorEl: buttonEl,
+    currentStatus: store.getStatus(studentId),
+    onSelect: async (status) => {
+      await store.setStatusForClass(classId, studentId, status)
       refreshLessonStudentBadges()
-    }
-
-    dropdown.appendChild(item)
+    },
   })
-
-  document.body.appendChild(dropdown)
-  activeDropdown = dropdown
-
-  // Measure dropdown dimensions and position safely relative to viewport
-  const dropdownHeight = dropdown.offsetHeight || 180
-  const dropdownWidth = dropdown.offsetWidth || 170
-
-  const spaceBelow = window.innerHeight - rect.bottom
-  const spaceAbove = rect.top
-  const openUpwards = spaceBelow < dropdownHeight + 8 && spaceAbove > spaceBelow
-
-  let top = openUpwards ? rect.top - dropdownHeight - 4 : rect.bottom + 4
-  top = Math.max(8, Math.min(top, window.innerHeight - dropdownHeight - 8))
-
-  let left = rect.left
-  left = Math.max(8, Math.min(left, window.innerWidth - dropdownWidth - 8))
-
-  dropdown.style.top = `${top}px`
-  dropdown.style.left = `${left}px`
-
-  if (openUpwards) {
-    dropdown.classList.add('ha-status-dropdown--upwards')
-  }
-
-  const onDocClick = (e: MouseEvent) => {
-    if (!dropdown.contains(e.target as Node) && e.target !== buttonEl) {
-      closeActiveDropdown()
-      document.removeEventListener('click', onDocClick, true)
-    }
-  }
-  setTimeout(() => {
-    document.addEventListener('click', onDocClick, true)
-  }, 0)
 }
 
 /**
@@ -612,5 +529,5 @@ export function destroyLessonStatusDOM(): void {
     rafHandle = null
   }
   disconnectLessonObserver()
-  closeActiveDropdown()
+  closeStatusDropdown()
 }

@@ -292,7 +292,10 @@ export function parseCalendarApiResponse(data: CalendarApiResponse): LessonEvent
         (Array.isArray(ev.homeTasks) && ev.homeTasks.some(isTaskIssued)) ||
         (Array.isArray(ev.tasks) && ev.tasks.some(isTaskIssued)) ||
         (Array.isArray(ev.lessonTasks) &&
-          ev.lessonTasks.some((t: any) => t.type_id !== 10 && t.type?.id !== 10 && isTaskIssued(t)))
+          ev.lessonTasks.some(
+            (t: { type_id?: number; type?: { id?: number } }) =>
+              t.type_id !== 10 && t.type?.id !== 10 && isTaskIssued(t)
+          ))
 
       const hasPublishedTask =
         Boolean(taskPublishMap.get(themeId)) ||

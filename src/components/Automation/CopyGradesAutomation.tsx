@@ -12,6 +12,7 @@ import {
   executeFillCellGrade,
   getAllEligibleCopyItemsForPeriod,
   highlightCopyTargetCells,
+  observeGradebookPeriodChange,
 } from '@/utils/gradebookAutomation'
 import { refreshStudentStatusBadges } from '@/utils/studentStatusDOM'
 
@@ -75,7 +76,7 @@ export function CopyGradesAutomation() {
       return
     }
 
-    const checkPeriodChanged = () => {
+    return observeGradebookPeriodChange(() => {
       if (isProcessing) return
       const { lessons: nextLessons, periodTitle: nextTitle } = getAllEligibleCopyItemsForPeriod(
         direction,
@@ -88,28 +89,7 @@ export function CopyGradesAutomation() {
         clearCopyTargetHighlight()
         closeModal()
       }
-    }
-
-    let debounceTimer: ReturnType<typeof setTimeout> | null = null
-    const schedulePeriodCheck = () => {
-      if (debounceTimer) clearTimeout(debounceTimer)
-      debounceTimer = setTimeout(checkPeriodChanged, 180)
-    }
-
-    const observer = new MutationObserver(schedulePeriodCheck)
-    const headerBar = document.querySelector('.gradebook-page__header4')
-    const tableHeader = document.querySelector('.gradebook-container')
-    if (headerBar) {
-      observer.observe(headerBar, { childList: true, subtree: true, characterData: true })
-    }
-    if (tableHeader) {
-      observer.observe(tableHeader, { childList: true, subtree: true })
-    }
-
-    return () => {
-      observer.disconnect()
-      if (debounceTimer) clearTimeout(debounceTimer)
-    }
+    })
   }, [isOpen, isProcessing, direction, overwriteLower, closeModal])
 
   // Clear highlight on unmount

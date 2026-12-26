@@ -10,7 +10,11 @@ import useSettingsStore from '@/stores/useSettingsStore'
 import useStudentStatusesStore from '@/stores/useStudentStatusesStore'
 import type { StoredExtensionData } from '@/types'
 import { stopAndCloseAllAutomations } from '@/utils/automationCoordinator'
-import { destroyCalendarAutomation, initCalendarAutomation } from '@/utils/calendarApi'
+import {
+  destroyCalendarAutomation,
+  initCalendarAutomation,
+  syncAndHighlightCalendar,
+} from '@/utils/calendarApi'
 import { destroyCalendarInspection, initCalendarInspection } from '@/utils/calendarInspection'
 import { getClassId } from '@/utils/gradebook'
 import {
@@ -36,6 +40,7 @@ import { getPanelOpenState, initStorageSyncListener, setPanelOpenState } from '@
 import {
   destroyThematicAssessmentInspection,
   initThematicAssessmentInspection,
+  refreshThematicMandatoryHighlights,
 } from '@/utils/thematicAssessmentInspection'
 import { initTooltipListeners } from '@/utils/tooltip'
 import { checkAndShowUpdateNotice } from '@/utils/updateNotice'
@@ -158,7 +163,9 @@ async function handleNavigation(context: PageContext): Promise<void> {
     destroyThematicAssessmentInspection()
 
     // Initialize calendar inspector and API-driven unpublished highlight automation
-    initCalendarInspection()
+    if (import.meta.env.DEV) {
+      initCalendarInspection()
+    }
     initCalendarAutomation()
   } else if (context.type === 'thematic') {
     // Thematic assessment: mandatory-grade highlight + student status badges in list
@@ -192,11 +199,25 @@ async function handleNavigation(context: PageContext): Promise<void> {
   const extVersion = chrome.runtime?.getManifest?.()?.version || '1.12.0'
   console.log(`[Human Boost] v${extVersion} Content script active on:`, window.location.href)
 
-  // 1. Load user settings and apply them to DOM
+  // 1. Load user settings, apply them to DOM, and subscribe to live setting changes
   await useSettingsStore.getState().loadSettings()
+  useSettingsStore.subscribe((state, prevState) => {
+    if (state.settings === prevState.settings) return
+    if (
+      (state.settings.highlightUnpublishedLessons ?? true) &&
+      window.location.href.includes('/calendar')
+    ) {
+      syncAndHighlightCalendar()
+    }
+    refreshStudentStatusBadges()
+    refreshLessonStudentBadges()
+    refreshThematicMandatoryHighlights()
+  })
 
   initTooltipListeners()
-  initUserDiagnostic()
+  if (import.meta.env.DEV) {
+    initUserDiagnostic()
+  }
   void checkAndShowUpdateNotice(extVersion)
 
   document.body.appendChild(await app())

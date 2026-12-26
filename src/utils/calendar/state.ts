@@ -16,6 +16,7 @@ export const calendarState = {
   navClickListener: null as ((e: MouseEvent) => void) | null,
   visibilityListener: null as (() => void) | null,
   calendarPollInterval: null as ReturnType<typeof setInterval> | null,
+  renderDebounceTimer: null as ReturnType<typeof setTimeout> | null,
   syncTimers: [] as Array<ReturnType<typeof setTimeout>>,
   taskSyncTimers: [] as Array<ReturnType<typeof setTimeout>>,
 }

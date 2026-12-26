@@ -1,9 +1,6 @@
 import { create } from 'zustand'
 
 import type { AppSettings } from '@/types'
-import { syncAndHighlightCalendar } from '@/utils/calendarApi'
-import { refreshLessonStudentBadges } from '@/utils/lessonStatusDOM'
-import { refreshStudentStatusBadges } from '@/utils/studentStatusDOM'
 import { getStoredExtensionData, updateStoredExtensionData } from '@/utils/syncStorage'
 
 interface SettingsState {
@@ -75,17 +72,9 @@ export function applySettingsToDOM(settings: AppSettings): void {
 
   if (highlightUnpublished) {
     document.body.classList.remove('ha-disable-unpublished-highlight')
-    if (window.location.href.includes('/calendar')) {
-      syncAndHighlightCalendar()
-    }
   } else {
     document.body.classList.add('ha-disable-unpublished-highlight')
   }
-
-  refreshStudentStatusBadges()
-  refreshLessonStudentBadges()
-  // Thematic highlight listens for this (avoids circular import with thematic module)
-  window.dispatchEvent(new CustomEvent('ha:settings-applied'))
 }
 
 export const useSettingsStore = create<SettingsState>((set, get) => ({

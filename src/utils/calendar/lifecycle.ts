@@ -263,7 +263,6 @@ export function initCalendarAutomation(): void {
   }, 30000)
 
   // 5. DOM mutation observer for Angular card, week, and modal changes
-  let renderDebounce: ReturnType<typeof setTimeout> | null = null
   calendarState.domMutationObserver = new MutationObserver((mutations) => {
     // Check if week header changed
     const weekChanged = checkWeekChangeAndSync()
@@ -318,8 +317,9 @@ export function initCalendarAutomation(): void {
 
     if (!hasCardChanges) return
 
-    if (renderDebounce) clearTimeout(renderDebounce)
-    renderDebounce = setTimeout(() => {
+    if (calendarState.renderDebounceTimer) clearTimeout(calendarState.renderDebounceTimer)
+    calendarState.renderDebounceTimer = setTimeout(() => {
+      calendarState.renderDebounceTimer = null
       if (calendarState.isWeekLoading) return
 
       if (
@@ -350,6 +350,10 @@ export function destroyCalendarAutomation(): void {
   if (calendarState.visibilityListener) {
     document.removeEventListener('visibilitychange', calendarState.visibilityListener)
     calendarState.visibilityListener = null
+  }
+  if (calendarState.renderDebounceTimer) {
+    clearTimeout(calendarState.renderDebounceTimer)
+    calendarState.renderDebounceTimer = null
   }
   if (calendarState.calendarPollInterval) {
     clearInterval(calendarState.calendarPollInterval)

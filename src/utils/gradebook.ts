@@ -1,8 +1,21 @@
+import { GRADEBOOK_SELECTORS } from '@/constants/selectors'
+
 export const getRows = (): HTMLElement[] => [
-  ...(document.querySelectorAll(
-    '.gradebook-container__table2-outlet .gradebook-container__table2-row'
-  ) as unknown as HTMLElement[]),
+  ...(document.querySelectorAll(GRADEBOOK_SELECTORS.ROW) as unknown as HTMLElement[]),
 ]
+
+/**
+ * Returns all grade cells for a given gradebook row, excluding the sticky student-name cell.
+ */
+export const getRowGradeCells = (row: HTMLElement): HTMLElement[] => {
+  const narrowCells = Array.from(row.querySelectorAll<HTMLElement>(GRADEBOOK_SELECTORS.CELL))
+  if (narrowCells.length > 0) {
+    return narrowCells
+  }
+  return Array.from(row.querySelectorAll<HTMLElement>(GRADEBOOK_SELECTORS.SMART_CELL)).filter(
+    (cell) => !cell.classList.contains('smart-cell--width-270') && !cell.querySelector('.bem-user')
+  )
+}
 
 export const getCells = (): HTMLElement[] => [
   ...(document.querySelectorAll(
@@ -88,7 +101,7 @@ export const cellsNarrow = (row: HTMLElement): NodeListOf<HTMLElement> => {
 }
 
 export const studentName = (row: HTMLElement): string => {
-  return (row.querySelector('.bem-user__name') as HTMLElement).innerText.trim()
+  return (row.querySelector('.bem-user__name') as HTMLElement | null)?.innerText?.trim() || ''
 }
 
 export const students = (): string[] => {

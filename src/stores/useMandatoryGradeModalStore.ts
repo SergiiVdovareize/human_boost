@@ -1,14 +1,14 @@
 import { create } from 'zustand'
 
-import { stopAndCloseAllAutomations } from '@/utils/automationCoordinator'
+import { MAX_MANDATORY_GRADE, MIN_MANDATORY_GRADE } from '@/constants/config'
+import { registerAutomationCloser, stopAndCloseAllAutomations } from '@/utils/automationCoordinator'
+import { clearColumnHighlight } from '@/utils/columnContourHighlight'
+import { normalizeStudentName } from '@/utils/formatters'
 import { getClassId } from '@/utils/gradebook'
+import { clearMandatoryTargetHighlight } from '@/utils/mandatoryGradeAutomation'
 
 const STORAGE_KEY = 'ha_last_mandatory_grade'
 const EXCLUDED_STORAGE_KEY = 'ha_mandatory_excluded_students'
-
-function normalizeStudentName(name: string): string {
-  return name.replace(/\s+/g, ' ').trim()
-}
 
 export interface OpenMandatoryModalParams {
   lessonTopic: string
@@ -82,7 +82,8 @@ export const useMandatoryGradeModalStore = create<MandatoryGradeModalState>((set
     // 1. Close and reset any other active automation action
     stopAndCloseAllAutomations('mandatory_grades')
 
-    const currentGrade = get().grade >= 1 && get().grade <= 6 ? get().grade : 4
+    const currentGrade =
+      get().grade >= MIN_MANDATORY_GRADE && get().grade <= MAX_MANDATORY_GRADE ? get().grade : 4
     const isMandatory = data.isMandatory ?? false
     const primaryColTitle = data.primaryColTitle ?? (isMandatory ? 'Завдання' : 'Заняття')
     const secondaryColTitle = data.secondaryColTitle ?? null
@@ -119,7 +120,7 @@ export const useMandatoryGradeModalStore = create<MandatoryGradeModalState>((set
           const updates: Partial<MandatoryGradeModalState> = {}
           if (res?.[STORAGE_KEY]) {
             const saved = Number(res[STORAGE_KEY])
-            if (saved >= 1 && saved <= 6) {
+            if (saved >= MIN_MANDATORY_GRADE && saved <= MAX_MANDATORY_GRADE) {
               updates.grade = saved
             }
           }
@@ -208,6 +209,15 @@ export const useMandatoryGradeModalStore = create<MandatoryGradeModalState>((set
   requestStop: () => set({ isStopping: true }),
 }))
 
+registerAutomationCloser('mandatory_grades', () => {
+  const state = useMandatoryGradeModalStore.getState()
+  if (state.isOpen || state.isProcessing) {
+    state.closeModal()
+  }
+  clearMandatoryTargetHighlight()
+  clearColumnHighlight()
+})
+
 // Load last persisted grade & excluded students from storage on initialization
 if (typeof chrome !== 'undefined' && chrome.storage?.local) {
   try {
@@ -215,7 +225,7 @@ if (typeof chrome !== 'undefined' && chrome.storage?.local) {
       const updates: Partial<MandatoryGradeModalState> = {}
       if (res?.[STORAGE_KEY]) {
         const saved = Number(res[STORAGE_KEY])
-        if (saved >= 1 && saved <= 6) {
+        if (saved >= MIN_MANDATORY_GRADE && saved <= MAX_MANDATORY_GRADE) {
           updates.grade = saved
         }
       }

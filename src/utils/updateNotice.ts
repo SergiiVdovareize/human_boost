@@ -34,21 +34,38 @@ function showUpdateToast(prevVersion: string, currentVersion: string): void {
   toast.id = TOAST_ID
   toast.className = 'ha-update-toast'
   toast.setAttribute('role', 'status')
-  toast.innerHTML = `
-    <div class="ha-update-toast__badge">v${currentVersion}</div>
-    <div class="ha-update-toast__content">
-      <div class="ha-update-toast__title">Human Boost оновлено</div>
-      <div class="ha-update-toast__subtitle">v${prevVersion} → v${currentVersion}</div>
-    </div>
-    <button type="button" class="ha-update-toast__close" aria-label="Закрити">✕</button>
-  `
+
+  const badge = document.createElement('div')
+  badge.className = 'ha-update-toast__badge'
+  badge.textContent = `v${currentVersion}`
+
+  const content = document.createElement('div')
+  content.className = 'ha-update-toast__content'
+
+  const title = document.createElement('div')
+  title.className = 'ha-update-toast__title'
+  title.textContent = 'Human Boost оновлено'
+
+  const subtitle = document.createElement('div')
+  subtitle.className = 'ha-update-toast__subtitle'
+  subtitle.textContent = `v${prevVersion} → v${currentVersion}`
+
+  content.append(title, subtitle)
+
+  const closeBtn = document.createElement('button')
+  closeBtn.type = 'button'
+  closeBtn.className = 'ha-update-toast__close'
+  closeBtn.setAttribute('aria-label', 'Закрити')
+  closeBtn.textContent = '✕'
+
+  toast.append(badge, content, closeBtn)
 
   const dismiss = () => {
     toast.classList.remove('ha-update-toast--visible')
     setTimeout(() => toast.remove(), 220)
   }
 
-  toast.querySelector('.ha-update-toast__close')?.addEventListener('click', dismiss)
+  closeBtn.addEventListener('click', dismiss)
   document.body.appendChild(toast)
 
   requestAnimationFrame(() => {

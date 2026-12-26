@@ -1,9 +1,11 @@
 import useStudentStatusesStore from '@/stores/useStudentStatusesStore'
 import { getClassId } from '@/utils/gradebook'
+import { getSchoolIdFromPerformance } from '@/utils/humanApi'
 import { getLessonClassCandidates } from '@/utils/lesson'
 
 let isFetching = false
 let observerAttached = false
+let gradebookPerfObserver: PerformanceObserver | null = null
 const fetchedLessonUrls = new Set<string>()
 
 /**
@@ -129,7 +131,7 @@ export async function loadGradebookStudents(targetClassId?: number): Promise<voi
   if (!observerAttached && typeof PerformanceObserver !== 'undefined') {
     observerAttached = true
     try {
-      const perfObserver = new PerformanceObserver((list) => {
+      gradebookPerfObserver = new PerformanceObserver((list) => {
         const entries = list.getEntries() as PerformanceResourceTiming[]
         const strClassId = String(classId)
 
@@ -138,7 +140,8 @@ export async function loadGradebookStudents(targetClassId?: number): Promise<voi
             entry.name.includes('grade-book') &&
             (entry.name.includes(strClassId) || entry.name.includes('/group/'))
           ) {
-            perfObserver.disconnect()
+            gradebookPerfObserver?.disconnect()
+            gradebookPerfObserver = null
             observerAttached = false
             fetchStudentsFromApi(entry.name, classId)
             break
@@ -146,7 +149,7 @@ export async function loadGradebookStudents(targetClassId?: number): Promise<voi
         }
       })
 
-      perfObserver.observe({ entryTypes: ['resource'] })
+      gradebookPerfObserver.observe({ entryTypes: ['resource'] })
     } catch {
       setTimeout(() => {
         const retryUrl = getGradebookUrlFromPerformance(classId)
@@ -261,19 +264,6 @@ export function disconnectLessonObserver(): void {
     lessonPerfObserver.disconnect()
     lessonPerfObserver = null
   }
-}
-
-function getSchoolIdFromPerformance(): string | null {
-  try {
-    const entries = performance.getEntriesByType('resource') as PerformanceResourceTiming[]
-    for (let i = entries.length - 1; i >= 0; i--) {
-      const match = entries[i].name.match(/api\.human\.ua\/v1\/(\d+)\//i)
-      if (match?.[1]) return match[1]
-    }
-  } catch {
-    // ignore
-  }
-  return null
 }
 
 function findThematicAssessmentApiUrl(planId: string): string | null {

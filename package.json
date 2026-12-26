@@ -1,7 +1,7 @@
 {
   "name": "human-boost",
   "private": true,
-  "version": "1.19.18",
+  "version": "1.20.0",
   "type": "module",
   "author": "Sergii Vdovareize",
   "repository": {

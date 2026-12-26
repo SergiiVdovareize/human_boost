@@ -1,6 +1,8 @@
-import { cellAbsent, rating } from '@/utils/gradebook'
+import { MAX_RATING, MIN_RATING } from '@/constants/config'
+import { UK_MONTH_NAMES_BY_SHORT } from '@/utils/formatters'
+import { cellAbsent, getRowGradeCells, rating } from '@/utils/gradebook'
 import { enterGradeToCell } from '@/utils/gradebookCellAutomation'
-import { hasActualGrade, isCellAbsentMark } from '@/utils/studentStatusDOM'
+import { hasActualGrade, isCellAbsentMark } from '@/utils/gradebookRules'
 
 export interface AutomationLessonOption {
   id: string
@@ -29,12 +31,12 @@ export interface CopyGradeItem {
 export function getCellNumericGrade(cell: HTMLElement): number | null {
   if (!cell || !hasActualGrade(cell)) return null
   const r = rating(cell)
-  if (r !== null && !isNaN(r) && r > 0 && r <= 12) return r
+  if (r !== null && !isNaN(r) && r >= MIN_RATING && r <= MAX_RATING) return r
 
   const match = (cell.textContent || '').match(/\b(\d{1,2})\b/)
   if (match) {
     const val = Number(match[1])
-    if (val >= 1 && val <= 12) return val
+    if (val >= MIN_RATING && val <= MAX_RATING) return val
   }
   return null
 }
@@ -150,12 +152,7 @@ export function getEligibleCopyItems(
   const targetColIndex = direction === 'taskToLesson' ? lesson.lessonColIndex : lesson.taskColIndex
 
   rows.forEach((row) => {
-    let cells = Array.from(row.querySelectorAll<HTMLElement>('.gradebook-narrow__cell'))
-    if (cells.length === 0) {
-      cells = Array.from(row.querySelectorAll<HTMLElement>('.smart-cell')).filter(
-        (c) => !c.classList.contains('smart-cell--width-270') && !c.querySelector('.bem-user')
-      )
-    }
+    const cells = getRowGradeCells(row)
 
     const sourceCell = cells[sourceColIndex]
     const targetCell = cells[targetColIndex]
@@ -224,26 +221,12 @@ export function getAllEligibleCopyItemsForPeriod(
 
   // Detect month / period title
   let periodTitle = `Поточний період (${lessons.length} уроків)`
-  const ukMonthNames: Record<string, string> = {
-    січ: 'Січень',
-    лют: 'Лютий',
-    бер: 'Березень',
-    кві: 'Квітень',
-    тра: 'Травень',
-    чер: 'Червень',
-    лип: 'Липень',
-    сер: 'Серпень',
-    вер: 'Вересень',
-    жов: 'Жовтень',
-    лис: 'Листопад',
-    гру: 'Грудень',
-  }
 
   for (const lesson of lessons) {
     const lower = lesson.dateText.toLowerCase()
-    const foundKey = Object.keys(ukMonthNames).find((k) => lower.includes(k))
+    const foundKey = Object.keys(UK_MONTH_NAMES_BY_SHORT).find((k) => lower.includes(k))
     if (foundKey) {
-      periodTitle = `${ukMonthNames[foundKey]} (${lessons.length} уроків)`
+      periodTitle = `${UK_MONTH_NAMES_BY_SHORT[foundKey]} (${lessons.length} уроків)`
       break
     }
   }
@@ -284,4 +267,35 @@ export async function executeFillCellGrade(
   isStoppingRef: { current: boolean }
 ): Promise<void> {
   await enterGradeToCell(cell, score, () => isStoppingRef.current)
+}
+
+/**
+ * Observes gradebook header/container mutations to notify when the active period/month changes.
+ */
+export function observeGradebookPeriodChange(onPeriodCheck: () => void): () => void {
+  if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') {
+    return () => {}
+  }
+
+  let debounceTimer: ReturnType<typeof setTimeout> | null = null
+  const scheduleCheck = () => {
+    if (debounceTimer) clearTimeout(debounceTimer)
+    debounceTimer = setTimeout(onPeriodCheck, 180)
+  }
+
+  const observer = new MutationObserver(scheduleCheck)
+  const headerBar = document.querySelector('.gradebook-page__header4')
+  const tableContainer = document.querySelector('.gradebook-container')
+
+  if (headerBar) {
+    observer.observe(headerBar, { childList: true, subtree: true, characterData: true })
+  }
+  if (tableContainer) {
+    observer.observe(tableContainer, { childList: true, subtree: true })
+  }
+
+  return () => {
+    observer.disconnect()
+    if (debounceTimer) clearTimeout(debounceTimer)
+  }
 }

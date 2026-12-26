@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 
-import { stopAndCloseAllAutomations } from '@/utils/automationCoordinator'
+import { registerAutomationCloser, stopAndCloseAllAutomations } from '@/utils/automationCoordinator'
 import { clearCopyTargetHighlight } from '@/utils/gradebookAutomation'
 
 interface CopyGradesState {
@@ -41,3 +41,11 @@ export const useCopyGradesStore = create<CopyGradesState>((set) => ({
   setIsProcessing: (isProcessing) => set({ isProcessing }),
   setIsStopping: (isStopping) => set({ isStopping }),
 }))
+
+registerAutomationCloser('copy_grades', () => {
+  const state = useCopyGradesStore.getState()
+  if (state.isOpen || state.isProcessing) {
+    state.closeModal()
+  }
+  clearCopyTargetHighlight()
+})

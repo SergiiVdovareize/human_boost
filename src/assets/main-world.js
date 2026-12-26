@@ -3,6 +3,8 @@
  * Runs directly in the main page context to read window.intercomSettings and expose userId.
  */
 ;(() => {
+  let pollTimer = null
+
   function checkUser() {
     try {
       const uid = window.intercomSettings?.user_id
@@ -11,6 +13,10 @@
         if (strUid && document.documentElement.getAttribute('data-ha-user-id') !== strUid) {
           document.documentElement.setAttribute('data-ha-user-id', strUid)
           window.dispatchEvent(new CustomEvent('ha:user-detected', { detail: { userId: strUid } }))
+        }
+        if (strUid && pollTimer !== null) {
+          clearInterval(pollTimer)
+          pollTimer = null
         }
       }
     } catch {
@@ -23,5 +29,7 @@
     document.addEventListener('DOMContentLoaded', checkUser)
   }
   window.addEventListener('load', checkUser)
-  setInterval(checkUser, 2000)
+  if (!document.documentElement.getAttribute('data-ha-user-id')) {
+    pollTimer = setInterval(checkUser, 2000)
+  }
 })()

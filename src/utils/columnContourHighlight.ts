@@ -1,3 +1,6 @@
+import { GRADEBOOK_SELECTORS } from '@/constants/selectors'
+import { getRowGradeCells } from '@/utils/gradebook'
+
 /**
  * Utilities for highlighting the background of a wide gradebook column
  * (all subcolumns for a specific date: Відвідуваність, Заняття, Завдання).
@@ -58,22 +61,12 @@ export function highlightWideColumn(
   }
 
   // Highlight student rows in the virtual scroll outlet
-  const rows = Array.from(
-    document.querySelectorAll<HTMLElement>(
-      '.gradebook-container__table2-outlet .gradebook-container__table2-row'
-    )
-  )
+  const rows = Array.from(document.querySelectorAll<HTMLElement>(GRADEBOOK_SELECTORS.ROW))
 
   if (rows.length === 0) return
 
   rows.forEach((row) => {
-    let cells = Array.from(row.querySelectorAll<HTMLElement>('.gradebook-narrow__cell'))
-    if (cells.length === 0) {
-      cells = Array.from(row.querySelectorAll<HTMLElement>('.smart-cell')).filter(
-        (cell) =>
-          !cell.classList.contains('smart-cell--width-270') && !cell.querySelector('.bem-user')
-      )
-    }
+    const cells = getRowGradeCells(row)
 
     for (let c = colIndexStart; c <= colIndexEnd; c++) {
       const cell = cells[c]

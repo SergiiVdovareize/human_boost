@@ -2,6 +2,7 @@ import { Award, Calendar, Check, CheckCircle2, Info } from 'lucide-react'
 import { useCallback, useEffect, useRef } from 'react'
 
 import { CloseButton } from '@/components/ui'
+import { MANDATORY_GRADES } from '@/constants/config'
 import { useMandatoryGradeModalStore } from '@/stores/useMandatoryGradeModalStore'
 import { clearColumnHighlight } from '@/utils/columnContourHighlight'
 import {
@@ -9,7 +10,7 @@ import {
   executeFillMandatoryGrades,
   highlightMandatoryTargetCells,
 } from '@/utils/mandatoryGradeAutomation'
-import { MANDATORY_ASSESSMENT_REGEX } from '@/utils/studentStatusDOM'
+import { MANDATORY_ASSESSMENT_REGEX } from '@/utils/gradebookRules'
 
 import { useMandatoryModalPosition } from './useMandatoryModalPosition'
 
@@ -179,7 +180,7 @@ export function MandatoryGradeModal() {
   const selectedStudentsCount = eligibleStudentNames.filter(
     (name) => !excludedSet.has(name.replace(/\s+/g, ' ').trim())
   ).length
-  const grades = [1, 2, 3, 4, 5, 6]
+  const grades = MANDATORY_GRADES
   const progressPercent =
     totalProgress > 0 ? Math.round((currentProgress / totalProgress) * 100) : 0
 

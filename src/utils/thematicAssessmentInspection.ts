@@ -6,7 +6,8 @@
 
 import { HA_CLASSES } from '@/constants/selectors'
 import useSettingsStore from '@/stores/useSettingsStore'
-import { MANDATORY_ASSESSMENT_REGEX } from '@/utils/studentStatusDOM'
+import { MANDATORY_ASSESSMENT_REGEX } from '@/utils/gradebookRules'
+import { getSchoolIdFromPerformance } from '@/utils/humanApi'
 
 const LOG_PREFIX = '[HA Thematic]'
 const STYLE_LABEL =
@@ -78,19 +79,6 @@ function getThemeIdFromUrl(url = window.location.href): string | null {
 
 function getPlanIdFromUrl(url = window.location.href): string | null {
   return url.match(/\/thematic-assessment\/(\d+)/i)?.[1] || null
-}
-
-function getSchoolIdFromPerformance(): string | null {
-  try {
-    const entries = performance.getEntriesByType('resource') as PerformanceResourceTiming[]
-    for (let i = entries.length - 1; i >= 0; i--) {
-      const match = entries[i].name.match(/api\.human\.ua\/v1\/(\d+)\//i)
-      if (match?.[1]) return match[1]
-    }
-  } catch {
-    // ignore
-  }
-  return null
 }
 
 function findLatestAssessmentsUrl(themeId: string | null): string | null {

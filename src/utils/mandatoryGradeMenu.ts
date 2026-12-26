@@ -1,21 +1,19 @@
 import { useMandatoryGradeModalStore } from '@/stores/useMandatoryGradeModalStore'
 import useModalStore from '@/stores/useModalStore'
 import { getEligibleMandatoryGradeItems } from '@/utils/mandatoryGradeAutomation'
-import { MANDATORY_ASSESSMENT_REGEX, parseLessonDate } from '@/utils/studentStatusDOM'
+import { MANDATORY_ASSESSMENT_REGEX, parseLessonDate } from '@/utils/gradebookRules'
 
 let lastClickedLessonBlock: HTMLElement | null = null
 let lastClickedTime = 0
 let menuObserver: MutationObserver | null = null
-let clickListenersAttached = false
+let lessonHeaderClickHandler: ((e: MouseEvent) => void) | null = null
 
 export function initMandatoryGradeMenu(): void {
   if (typeof document === 'undefined') return
 
-  if (!clickListenersAttached) {
-    clickListenersAttached = true
-
+  if (!lessonHeaderClickHandler) {
     // Track clicks on lesson header elements (especially the 3-dots button)
-    const handleLessonHeaderClick = (e: MouseEvent) => {
+    lessonHeaderClickHandler = (e: MouseEvent) => {
       const target = e.target as HTMLElement
       const headerItem = target.closest<HTMLElement>(
         '.gradebook-narrow__main-header__item, .g-main-header__item'
@@ -26,8 +24,8 @@ export function initMandatoryGradeMenu(): void {
       }
     }
 
-    document.addEventListener('mousedown', handleLessonHeaderClick, true)
-    document.addEventListener('click', handleLessonHeaderClick, true)
+    document.addEventListener('mousedown', lessonHeaderClickHandler, true)
+    document.addEventListener('click', lessonHeaderClickHandler, true)
   }
 
   if (menuObserver) return
@@ -53,6 +51,12 @@ export function destroyMandatoryGradeMenu(): void {
     menuObserver.disconnect()
     menuObserver = null
   }
+  if (lessonHeaderClickHandler && typeof document !== 'undefined') {
+    document.removeEventListener('mousedown', lessonHeaderClickHandler, true)
+    document.removeEventListener('click', lessonHeaderClickHandler, true)
+    lessonHeaderClickHandler = null
+  }
+  lastClickedLessonBlock = null
 }
 
 function tryInjectMandatoryMenuItem(dropdown: HTMLElement): void {
@@ -109,15 +113,29 @@ function tryInjectMandatoryMenuItem(dropdown: HTMLElement): void {
   // Create menu item button (separated with 2px #e4e4e4 border-top, branded with Human Boost logo and color)
   const buttonWrapper = document.createElement('div')
   buttonWrapper.className = 'ng-star-inserted ha-mandatory-grades-menu-item'
-  buttonWrapper.innerHTML = `
-    <button class="black-cl button event-strategy-2 full-width medium no-select text-left clickable ha-mandatory-menu-btn" type="button">
-      ${logoUrl ? `<img src="${logoUrl}" alt="Human Boost" class="ha-mandatory-menu-logo" />` : ''}
-      <span class="ha-mandatory-menu-text">
-        Проставити пропущені оцінки
-      </span>
-      <div class="overlay clickable"></div>
-    </button>
-  `
+
+  const menuBtn = document.createElement('button')
+  menuBtn.type = 'button'
+  menuBtn.className =
+    'black-cl button event-strategy-2 full-width medium no-select text-left clickable ha-mandatory-menu-btn'
+
+  if (logoUrl) {
+    const logoImg = document.createElement('img')
+    logoImg.src = logoUrl
+    logoImg.alt = 'Human Boost'
+    logoImg.className = 'ha-mandatory-menu-logo'
+    menuBtn.appendChild(logoImg)
+  }
+
+  const menuText = document.createElement('span')
+  menuText.className = 'ha-mandatory-menu-text'
+  menuText.textContent = 'Проставити пропущені оцінки'
+
+  const overlay = document.createElement('div')
+  overlay.className = 'overlay clickable'
+
+  menuBtn.append(menuText, overlay)
+  buttonWrapper.appendChild(menuBtn)
 
   buttonWrapper.onclick = (e) => {
     e.stopPropagation()

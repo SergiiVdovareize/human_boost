@@ -1,7 +1,7 @@
 import { HA_CLASSES } from '@/constants/selectors'
 import useStudentStatusesStore from '@/stores/useStudentStatusesStore'
 import { clearColumnHighlight } from '@/utils/columnContourHighlight'
-import { cellAbsent } from '@/utils/gradebook'
+import { cellAbsent, getRowGradeCells } from '@/utils/gradebook'
 import { enterGradeToCell } from '@/utils/gradebookCellAutomation'
 import {
   getStudentIdFromRow,
@@ -61,12 +61,7 @@ export function getEligibleMandatoryGradeItems(
     const status = studentId ? statusesStore.getStatus(studentId) : 'standard'
     if (status !== 'standard') return
 
-    let cells = Array.from(row.querySelectorAll<HTMLElement>('.gradebook-narrow__cell'))
-    if (cells.length === 0) {
-      cells = Array.from(row.querySelectorAll<HTMLElement>('.smart-cell')).filter(
-        (c) => !c.classList.contains('smart-cell--width-270') && !c.querySelector('.bem-user')
-      )
-    }
+    const cells = getRowGradeCells(row)
 
     const taskCell = taskColIndex !== null ? cells[taskColIndex] : null
     const lessonCell = lessonColIndex !== null ? cells[lessonColIndex] : null
